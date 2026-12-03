@@ -1,0 +1,65 @@
+# Baut die Android-Controller-Bibliotheken des Matter-SDK (connectedhomeip) für arm64.
+# Schritte und Docker-Image wie in der offiziellen CI des SDK (.github/workflows/full-android.yaml, v1.6.1.0).
+
+name: Matter Android controller (arm64)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: connectedhomeip tag/branch
+        default: v1.6.1.0
+  push:
+    branches: [main]
+
+env:
+  CHIP_REF: ${{ github.event.inputs.ref || 'v1.6.1.0' }}
+  CHIP_LOG_TIMESTAMPS: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    container:
+      image: ghcr.io/project-chip/chip-build-android:200
+
+    steps:
+      - name: Checkout connectedhomeip
+        uses: actions/checkout@v4
+        with:
+          repository: project-chip/connectedhomeip
+          ref: ${{ env.CHIP_REF }}
+
+      - name: Checkout submodules & bootstrap
+        uses: ./.github/actions/checkout-submodules-and-bootstrap
+        with:
+          platform: android
+
+      - name: Free space (pigweed cross-compile packages are not needed for the NDK build)
+        continue-on-error: true
+        run: |
+          du -sh .environment/cipd/packages/arm || true
+          rm -rf .environment/cipd/packages/arm
+          df -h .
+
+      - name: Build android-arm64-chip-tool (controller libraries)
+        run: |
+          ./scripts/run_in_build_env.sh \
+            "./scripts/build/build_examples.py --target android-arm64-chip-tool build"
+
+      - name: Collect libraries
+        run: |
+          mkdir -p dist
+          cp -r examples/android/CHIPTool/app/libs dist/libs
+          find out/android-arm64-chip-tool -name '*.jar' -path '*lib*' -exec cp {} dist/libs/ \; || true
+          find out/android-arm64-chip-tool -name '*.apk' -exec cp {} dist/ \; || true
+          git rev-parse HEAD > dist/connectedhomeip-commit.txt
+          echo "$CHIP_REF" > dist/connectedhomeip-ref.txt
+          (cd dist && find . -type f -exec ls -l {} \;) | tee dist/FILES.txt
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: matter-android-arm64-${{ env.CHIP_REF }}
+          path: dist
+          retention-days: 30
