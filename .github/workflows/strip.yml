@@ -1,0 +1,49 @@
+# Entfernt Debug-Symbole aus den nativen Bibliotheken eines fertigen Builds (ohne neu zu kompilieren)
+# und lädt nur die für eine App nötigen Dateien hoch.
+
+name: Strip Matter Android libraries
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Run-ID des Builds „Matter Android controller (arm64)“
+        required: true
+      ref:
+        description: connectedhomeip tag (nur für den Artefaktnamen)
+        default: v1.6.1.0
+
+jobs:
+  strip:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/project-chip/chip-build-android:200
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: matter-android-arm64-${{ github.event.inputs.ref }}
+          run-id: ${{ github.event.inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: build
+
+      - name: Strip and select files
+        run: |
+          STRIP=$(find / -path '*toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip' -type f 2>/dev/null | head -1)
+          echo "llvm-strip: $STRIP"
+          mkdir -p dist/jniLibs/arm64-v8a dist/libs
+          for f in build/libs/jniLibs/arm64-v8a/*.so; do
+            "$STRIP" --strip-unneeded -o "dist/jniLibs/arm64-v8a/$(basename "$f")" "$f"
+          done
+          for j in CHIPController CHIPClusters CHIPClusterID CHIPInteractionModel AndroidPlatform OnboardingPayload libMatterTlv libMatterJson; do
+            cp "build/libs/$j.jar" dist/libs/
+          done
+          cp build/connectedhomeip-*.txt dist/
+          ls -l dist/jniLibs/arm64-v8a dist/libs | tee dist/FILES.txt
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: matter-android-arm64-${{ github.event.inputs.ref }}-stripped
+          path: dist
+          retention-days: 90
