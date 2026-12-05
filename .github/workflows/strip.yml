@@ -29,13 +29,13 @@ jobs:
 
       - name: Strip and select files
         run: |
-          # llvm-strip ist im NDK oft nur ein symbolischer Link – daher ohne -type f suchen; Ersatz: llvm-objcopy.
-          STRIP=$(find / \( -name llvm-strip -o -name llvm-objcopy \) 2>/dev/null | grep -v '^/proc' | sort | head -1)
+          # llvm-objcopy aus dem NDK des Build-Images (llvm-strip ist dort nur ein symbolischer Link).
+          STRIP=$(find /opt/android / -name llvm-objcopy 2>/dev/null | grep -v '^/proc' | head -1)
           echo "strip tool: $STRIP"
           test -n "$STRIP"
           mkdir -p dist/jniLibs/arm64-v8a dist/libs
           for f in build/libs/jniLibs/arm64-v8a/*.so; do
-            "$STRIP" --strip-unneeded -o "dist/jniLibs/arm64-v8a/$(basename "$f")" "$f"
+            "$STRIP" --strip-unneeded "$f" "dist/jniLibs/arm64-v8a/$(basename "$f")"
           done
           for j in CHIPController CHIPClusters CHIPClusterID CHIPInteractionModel AndroidPlatform OnboardingPayload libMatterTlv libMatterJson; do
             cp "build/libs/$j.jar" dist/libs/
