@@ -29,8 +29,10 @@ jobs:
 
       - name: Strip and select files
         run: |
-          STRIP=$(find / -path '*toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip' -type f 2>/dev/null | head -1)
-          echo "llvm-strip: $STRIP"
+          # llvm-strip ist im NDK oft nur ein symbolischer Link – daher ohne -type f suchen; Ersatz: llvm-objcopy.
+          STRIP=$(find / \( -name llvm-strip -o -name llvm-objcopy \) 2>/dev/null | grep -v '^/proc' | sort | head -1)
+          echo "strip tool: $STRIP"
+          test -n "$STRIP"
           mkdir -p dist/jniLibs/arm64-v8a dist/libs
           for f in build/libs/jniLibs/arm64-v8a/*.so; do
             "$STRIP" --strip-unneeded -o "dist/jniLibs/arm64-v8a/$(basename "$f")" "$f"
