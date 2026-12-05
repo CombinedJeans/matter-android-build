@@ -30,6 +30,16 @@ jobs:
           repository: project-chip/connectedhomeip
           ref: ${{ env.CHIP_REF }}
 
+      # dist.wso2.org antwortet GitHub-Runnern mit HTTP 403. Die Datei wird nur für Unit-Tests des SDK gebraucht:
+      # vorab aus Maven Central bereitstellen (google-collections 1.0, Nachfolger von 1.0-rc1).
+      # set_up_java_deps.sh überspringt bereits vorhandene Dateien.
+      - name: Pre-fetch Java test dependency (wso2 blocks CI runners)
+        run: |
+          mkdir -p third_party/java_deps/artifacts
+          curl --fail --location --retry 3 --silent --show-error \
+            https://repo1.maven.org/maven2/com/google/collections/google-collections/1.0/google-collections-1.0.jar \
+            -o third_party/java_deps/artifacts/google-collect-1.0-rc1.jar
+
       - name: Checkout submodules & bootstrap
         uses: ./.github/actions/checkout-submodules-and-bootstrap
         with:
